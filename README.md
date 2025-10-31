@@ -1,22 +1,9 @@
-# (3부) MCP 실전 쿡북: OAuth 인증이 통합된 MCP 서버 구축하기
+# Naver Remote MCP
 
 본 프로젝트는 FastMCP에서 제공하는 인증 시스템을 활용하여, 네이버 로그인(OAuth 2.0) 및 캘린더 연동 기능이 통합된 MCP 서버를 구축하는 예제입니다.
 
 복잡한 OAuth 인증 과정과 토큰 관리를 서버가 대신 처리하도록 자동화함으로써, 사용자는 한 번의 로그인만으로 캘린더 등록과 같은 개인화된 AI 어시스턴트 기능을 편리하게 사용할 수 있습니다.
 
-<br>
-
-## 🚀 MCP 실전 쿡북 4부작 시리즈
-
-✔︎ [(1부) MCP 실전 쿡북: LangChain에서 네이버 검색 도구 연결하기](https://wiki.navercorp.com/x/_lt1-/)
-
-✔︎ [(2부) MCP 실전 쿡북: 세션 관리와 컨텍스트 유지 전략](https://wiki.navercorp.com/x/AVx1-/) 
-
-✔︎ [(3부) MCP 실전 쿡북: OAuth 인증이 통합된 MCP 서버 구축하기](https://wiki.navercorp.com/x/DFx1-/) **(본 프로젝트)**
-
-✔︎ [(4부) 운영과 확장을 위한 다양한 팁](https://wiki.navercorp.com/x/Glx1-/)
-
-<br>
 
 ## ⚙️ 1. 사전 준비 사항
 
@@ -55,7 +42,7 @@
 ### 2.1. 프로젝트 구성
 
 ```
-mcp_cookbook_part3/
+naver-remote-mcp/
 ├── remote_auth_server.py    # FastMCP 서버 (네이버 OAuth)
 ├── fastmcp_client.py        # LangGraph 기반 클라이언트
 ├── naver.py                 # 네이버 OAuth Provider 커스텀 구현
