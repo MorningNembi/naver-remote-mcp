@@ -1,155 +1,148 @@
 # Naver Remote MCP
 
-본 프로젝트는 FastMCP에서 제공하는 인증 시스템을 활용하여, 네이버 로그인(OAuth 2.0) 및 캘린더 연동 기능이 통합된 MCP 서버를 구축하는 예제입니다.
+네이버 OAuth 인증을 통해 네이버 검색 및 네이버 캘린더 일정 추가 기능이 통합된 MCP 서버입니다.  
+MCP 서버를 연결하면 자동으로 네이버 로그인 페이지로 리다이렉트 됩니다. 로그인과 권한 부여를 통해 에이전트에서 네이버 웹 검색과 개인화 된 네이버 캘린더 일정 추가를 진행할 수 있습니다.
 
-복잡한 OAuth 인증 과정과 토큰 관리를 서버가 대신 처리하도록 자동화함으로써, 사용자는 한 번의 로그인만으로 캘린더 등록과 같은 개인화된 AI 어시스턴트 기능을 편리하게 사용할 수 있습니다.
+<img width="800" height="700" alt="image" src="https://github.com/user-attachments/assets/5e38b6ae-78a9-4556-8678-9c2086912f7d" />
 
+## 🎯 Tool List
 
-## ⚙️ 1. 사전 준비 사항
+- `get_current_time`: 현재 시간을 반환하는 도구입니다. 한국 시간(KST, UTC+9) 기준으로 현재 날짜와 시간을 제공합니다.
+- `web_search`: 네이버 웹 검색을 수행하는 도구입니다.
+- `create_calendar_schedule`: 네이버 캘린더에 새로운 일정을 추가하는 도구입니다.
 
-본격적인 실습에 앞서, 외부 API 및 서비스 연동을 위한 몇 가지 설정이 필요합니다.
+## 🛠️ 기술 스택
 
-### 1.1. Ngrok 설치 및 등록 (선택 사항)
+- FastMCP, Starlette, httpx
+- 네이버 OAuth 2.0
+- CLOVA Studio API
 
-본 예제는 로컬 환경에서 서버를 실행하므로, 네이버 개발자 센터의 콜백 URL이 접근할 수 있도록 터널링 도구인 **Ngrok**을 사용합니다. 실제 운영 중인 도메인이 있다면 이 단계는 건너뛰고 해당 도메인을 사용해도 됩니다.
+## 📦 설치
 
-1.  [Ngrok 공식 사이트](https://ngrok.com/)에서 회원가입 후, 인증 토큰을 등록합니다.
-2.  터미널에서 아래 명령어를 실행하여 로컬 8000 포트를 공개 URL로 매핑합니다.
-    ```bash
-    ngrok http 8000
-    ```
-3.  발급된 공개 URL (ex: `https://xxx.ngrok-free.app`)을 확인하고, `4. 환경 변수 설정`의 `BASE_URL` 값으로 사용합니다.
+```bash
+# 의존성 설치
+pip install requirements.txt
 
-### 1.2. 네이버 개발자 센터 설정
-
-네이버의 API 및 OAuth 기능을 사용하기 위해 애플리케이션을 등록하고 설정해야 합니다.
-
-1.  [네이버 개발자 센터](https://developers.naver.com/main/) \> **Application 등록**
-2.  **애플리케이션 이름**을 설정합니다.
-3.  **사용 API**에서 '검색', '네이버 로그인', '캘린더'를 찾아 추가합니다.
-4.  **로그인 오픈 API 서비스 환경**에서 'PC 웹' 환경을 선택합니다.
-      - **서비스 URL**: MCP 서버의 엔드포인트 주소를 입력합니다. (ex: `https://xxx.ngrok-free.app`)
-      - **네이버 로그인 Callback URL**: 서버 주소 뒤에 `/auth/callback`을 추가합니다. (ex: `https://xxx.ngrok-free.app/auth/callback`)
-5.  **비로그인 오픈 API 서비스 환경**에서
-      - **서비스 URL**: MCP 서버의 엔드포인트 주소를 입력합니다. (ex: `https://xxx.ngrok-free.app`)
-6.  페이지 하단의 **[수정]** 버튼을 클릭해 설정을 완료합니다.
-7.  **멤버 관리** 탭에서 테스트할 네이버 ID를 등록합니다. (애플리케이션이 '개발 중' 상태일 경우, 여기에 등록된 ID만 로그인이 가능합니다.)
-
-<br>
-
-## 🛠️ 2. 프로젝트 설정
-
-### 2.1. 프로젝트 구성
-
-```
-naver-remote-mcp/
-├── remote_auth_server.py    # FastMCP 서버 (네이버 OAuth)
-├── fastmcp_client.py        # LangGraph 기반 클라이언트
-├── naver.py                 # 네이버 OAuth Provider 커스텀 구현
-├── requirements.txt         # 파이썬 패키지 목록
-└── .env                     # 환경 변수 파일
+# .env 파일 생성
+NAVER_CLIENT_ID=your_client_id
+NAVER_CLIENT_SECRET=your_client_secret
+BASE_URL=https://your-ngrok-url
+CLOVA_STUDIO_API_KEY=your_clova_studio_api_key
 ```
 
-### 2.2. 패키지 설치
-
-본 프로젝트는 Python 3.11 이상, 3.13 미만 환경을 권장합니다.
-
-1.  루트 디렉토리에 `requirements.txt` 파일을 생성하고 아래 내용을 추가합니다.
-
-    **requirements.txt**
-
-    ```txt
-    fastmcp==2.12.5
-    mcp==1.16.0
-    langchain-naver==0.1.1
-    langchain==0.3.27
-    langgraph==0.6.7
-    python-dotenv==1.1.1
-    pytz==2025.2
-    ```
-
-2.  가상환경을 생성하고 패키지를 설치합니다.
-
-    ```bash
-    # 1. 파이썬 가상환경 생성
-    python -m venv .venv
-
-    # 2. 가상환경 활성화 (macOS/Linux)
-    source .venv/bin/activate
-    #    (Windows)
-    #    .\.venv\Scripts\activate.ps1
-
-    # 3. 패키지 설치
-    pip install -r requirements.txt
-    ```
-
-### 2.3. 환경 변수 설정
-
-루트 디렉토리에 `.env` 파일을 생성하고, [사전 준비 사항]에서 발급받은 키와 URL을 입력합니다.
-
-  - `CLOVA_STUDIO_API_KEY`: [CLOVA Studio](https://clovastudio.ncloud.com/)에서 발급받은 API Key
-  - `NAVER_CLIENT_ID`: 네이버 개발자 센터의 Client ID
-  - `NAVER_CLIENT_SECRET`: 네이버 개발자 센터의 Client Secret
-  - `BASE_URL`: Ngrok 또는 운영 중인 도메인 주소 (ex: `https://xxx.ngrok-free.app`)
-
-**.env**
-
-```env
-CLOVA_STUDIO_API_KEY=YOUR_API_KEY
-NAVER_CLIENT_ID=YOUR_CLIENT_ID
-NAVER_CLIENT_SECRET=YOUR_CLIENT_SECRET
-BASE_URL=https://xxx.ngrok-free.app
+## 🚀 실행
+**FastMCP 서버 실행**
+```bash
+python remote_auth_server.py
+```
+**FastMCP 클라이언트 실행**
+```bash
+python fastmcp_client.py
 ```
 
-<br>
+ngrok 설정 (동시에 다른 터미널에서):
+```bash
+ngrok http 8000
+```
 
-## 🏃 3. 실행 방법
+## 📋 네이버 Developers 설정
 
-실행을 위해 총 3개의 터미널이 필요합니다. (Ngrok, 서버, 클라이언트)
+### 1. 앱 생성 및 기본 설정
 
-1.  **(터미널 1)** **Ngrok 실행**
+- https://developers.naver.com/ 접속
+- Application 등록 → 애플리케이션 이름 설정
+- 사용 API에서 '검색', '네이버 로그인', '캘린더' 추가
+- 로그인 오픈 API 서비스 환경에서 'PC 웹' 선택
+- 발급된 Client ID를 NAVER_CLIENT_ID로 저장
 
-    ```bash
-    # 1. 사전 준비 사항에서 설정한 포트로 실행
-    ngrok http 8000
-    ```
+### 2. 네이버 로그인 설정
 
-2.  **(터미널 2)** **인증 MCP 서버 실행**
+- 로그인 오픈 API 서비스 환경 > 서비스 URL 입력
+- 예: https://your-ngrok-url
+- 네이버 로그인 Callback URL 등록
+- 예: https://your-ngrok-url/auth/callback
 
-    ```bash
-    # 2. 가상환경 활성화
-    source .venv/bin/activate
+### 3. Client Secret 설정
 
-    # 3. 인증 서버 실행
-    python remote_auth_server.py
-    ```
+- 애플리케이션 설정에서 Client Secret 확인
+- 발급받은 키를 NAVER_CLIENT_SECRET에 저장
 
-3.  **(터미널 3)** **FastMCP 클라이언트 실행**
+### 4. 비로그인 오픈 API 설정
 
-    ```bash
-    # 4. 가상환경 활성화
-    source .venv/bin/activate
+- 비로그인 오픈 API 서비스 환경 > 서비스 URL 입력
+- 예: https://your-ngrok-url
 
-    # 5. 클라이언트 실행
-    python fastmcp_client.py
-    ```
+### 5. 테스터 등록 (필수)
 
-클라이언트가 실행되면 MCP 표준에 따라 **자동으로 브라우저가 열리며 네이버 로그인 페이지로 이동**합니다. 로그인 및 권한 동의를 완료하면 인증 토큰이 로컬에 캐시되고, 터미널에서 AI 어시스턴트와 대화를 시작할 수 있습니다.
+- 멤버 관리 탭에서 테스트할 네이버 ID 등록
+- 애플리케이션이 '개발 중' 상태일 경우, 등록된 ID만 로그인 가능
 
-<br>
+### 6. (선택) 애플리케이션 공개
 
-## 🔑 4. 핵심 구현 내용: OAuth Proxy
+- 개발 완료 후 애플리케이션을 공개 상태로 변경 가능
 
-본 프로젝트의 핵심은 `naver.py` 파일입니다.
 
-FastMCP는 `OAuthProxy`라는 강력한 기능을 제공하여, 네이버/구글처럼 MCP 표준(DCR 등)을 지원하지 않는 외부 IdP를 MCP 표준을 준수하는 것처럼 '번역'해줍니다.
+## 💡 사용 방법
 
-`naver.py`는 FastMCP의 `GoogleProvider`를 기반으로, **네이버 API 명세에 맞게** 다음과 같은 부분을 커스터마이징한 예시입니다.
+### 1. MCP 클라이언트 설정
 
-1.  **토큰 검증 방식**: 네이버의 `/v1/nid/me` (사용자 프로필) API를 호출하여 토큰의 유효성을 검증하도록 `NaverTokenVerifier`를 구현했습니다.
-2.  **API 엔드포인트**: 네이버의 공식 인증/토큰 URL(`https://nid.naver.com/...`)을 사용하도록 `NaverProvider`를 설정했습니다.
-3.  **인증 방식**: 네이버가 요구하는 `client_secret_post` 인증 방식을 명시적으로 지정했습니다.
+FastMCP 서버를 실행한 후, Claude Desktop 등 MCP 클라이언트의 설정 파일에 다음 추가:
+```json
+{
+  "mcpServers": {
+    "naver-remote-mcp": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://your-ngrok-url/mcp"]
+    }
+  }
+}
+```
 
-이 구조를 참고하면 네이버뿐만 아니라 \*\*다른 소셜 로그인이나 기업용 SSO(Single Sign-On)\*\*도 쉽게 MCP 서버에 통합할 수 있습니다.
 
------
+### 2. 기본 흐름
+
+장소 검색 후 캘린더에 일정 추가:
+"예술의 전당 주소 검색해주고 내일 오후 3시에 방문일정 추가해줘. 일정에 주소 메모해 줘"
+
+- web_search("예술의 전당 주소") → 장소 정보 검색
+
+- get_current_time() -> 현재 날짜와 시간 반환
+- create_calendar_schedule(title="...", description="내용") → 현재 시간을 기반으로 추가하고자 하는 날짜에 일정 추가
+
+
+## 🏗️ 기술 구조
+
+### naver.py
+
+**NaverTokenVerifier**: 네이버 OAuth 토큰 검증
+
+- 사용자 프로필 API(/v1/nid/me)를 호출하여 토큰 유효성 검증
+- 사용자 정보 추출 및 검증
+
+**NaverProvider**: OAuthProxy 상속, 네이버 OAuth 구현
+
+- OIDC API: PKCE (Proof Key for Code Exchange) 지원
+- 네이버의 client_secret_post 인증 방식 지원
+- 토큰 저장/갱신 관리
+- 사용자 정보 추출
+
+### remote_auth_server.py
+
+**MCP 서버** (FastMCP 기반)
+
+- 3개 도구: send_message_to_me, send_message, search_naver_friends
+
+### fastmcp_client.py
+
+**FastMCP OAuth 지원 클라이언트**
+- OAuth가 적용된 fastmcp 서버에 호환되는 fastmcp 클라이언트
+- 네이버의 HCX-005 모델 활용
+
+---
+
+## ⚙️ 주요 특징
+✅ **간편한 OAuth 연동**: 네이버의 표준 OAuth 2.0 구현  
+✅ **장문 메시지 지원**: 200자 이상도 링크로 웹 표시  
+✅ **반응형 HTML**: 모바일/데스크톱 모두 최적화  
+✅ **환경변수 토큰 관리**: 로그인 후 토큰 자동 저장/사용  
+✅ **CLOVA Studio 연동**: 네이버의 AI 모델 활용 가능
